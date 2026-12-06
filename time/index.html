@@ -36,17 +36,17 @@
     font-family: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
     display: flex;
     flex-direction: column;
-    justify-content: center;
     align-items: center;
+    overflow-y: auto;
     padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
     transition: background .3s, color .3s;
     -webkit-tap-highlight-color: transparent;
   }
 
-  main { text-align: center; padding: 0 4vw; width: 100%; }
+  main { text-align: center; padding: 2vh 4vw 76px; width: 100%; margin: auto 0; }
 
   .time {
-    font-size: min(17vw, 30vh);
+    font-size: min(17vw, 22vh);
     font-weight: 600;
     line-height: 1;
     letter-spacing: -0.04em;
@@ -54,7 +54,7 @@
     white-space: nowrap;
     margin: 0;
   }
-  .time.no-sec { font-size: min(27vw, 36vh); }
+  .time.no-sec { font-size: min(27vw, 30vh); }
   .sep { color: var(--accent); }
   .sep.off { opacity: .25; }
   .ampm { font-size: .22em; letter-spacing: 0; margin-left: .3em; color: var(--dim); font-weight: 500; }
@@ -93,8 +93,36 @@
   button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+
+  .timer {
+    margin: 4vh auto 0;
+    padding-top: 3vh;
+    border-top: 1px solid var(--line);
+    max-width: 520px;
+  }
+  .tdisp {
+    font-size: clamp(2rem, 9vw, 3.6rem);
+    font-weight: 600;
+    line-height: 1.1;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .tdisp.done { animation: flash .6s steps(2, jump-none) infinite; }
+  @keyframes flash { 0% { opacity: 1; } 100% { opacity: .15; } }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
+  input {
+    font: inherit; font-size: .85rem; width: 5.5em; min-height: 40px;
+    color: var(--fg); background: transparent;
+    border: 1px solid var(--line); border-radius: 6px; padding: 9px 10px; text-align: center;
+  }
+  input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.primary { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  button.primary:hover { color: var(--bg); opacity: .9; }
+
   @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; }
+    .tdisp.done { animation: none; }
   }
 </style>
 </head>
@@ -103,6 +131,24 @@
   <h1 class="time" id="time" aria-live="off">00:00:00</h1>
   <p class="date" id="date"></p>
   <p class="note" id="note" hidden>This browser cannot stop the screen from locking. Set auto-lock to Never in your phone settings.</p>
+  <section class="timer" aria-label="Task timer">
+    <div class="row" role="group" aria-label="Timer mode">
+      <button id="mdown" type="button" aria-pressed="true">Countdown</button>
+      <button id="mup" type="button" aria-pressed="false">Stopwatch</button>
+    </div>
+    <div class="tdisp" id="tdisp" role="timer" style="margin-top:12px">25:00</div>
+    <div class="row" id="presets" role="group" aria-label="Countdown length">
+      <button type="button" data-min="5">5m</button>
+      <button type="button" data-min="15">15m</button>
+      <button type="button" data-min="25">25m</button>
+      <button type="button" data-min="45">45m</button>
+      <input id="tcustom" type="number" min="1" max="999" inputmode="numeric" placeholder="min" aria-label="Custom minutes">
+    </div>
+    <div class="row">
+      <button id="tstart" type="button" class="primary">Start</button>
+      <button id="treset" type="button">Reset</button>
+    </div>
+  </section>
 </main>
 
 <nav id="nav" aria-label="Clock settings">
@@ -116,7 +162,7 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var themes = ["night", "paper", "amber"];
-  var defaults = { h24: true, sec: true, theme: "night" };
+  var defaults = { h24: true, sec: true, theme: "night", tmin: 25, tmode: "down" };
   var s = Object.assign({}, defaults);
 
   try {
@@ -212,6 +258,96 @@
   }
   ["pointerdown", "pointermove", "keydown"].forEach(function (e) { document.addEventListener(e, wake, { passive: true }); });
   wake();
+
+  // Task timer: countdown or stopwatch, based on timestamps so it stays accurate
+  var tdisp = $("tdisp"), tstart = $("tstart"), presets = $("presets"), tcustom = $("tcustom");
+  var T = { mode: s.tmode === "up" ? "up" : "down", total: (+s.tmin || 25) * 60000, acc: 0, start: 0, running: false, done: false, iv: null, ctx: null };
+
+  function elapsed() { return T.acc + (T.running ? Date.now() - T.start : 0); }
+  function fmt(sec) {
+    var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60;
+    return (h ? h + ":" + pad(m) : pad(m)) + ":" + pad(x);
+  }
+  function beep() {
+    try {
+      if (!T.ctx) return;
+      for (var i = 0; i < 3; i++) {
+        var o = T.ctx.createOscillator(), g = T.ctx.createGain(), at = T.ctx.currentTime + i * 0.35;
+        o.frequency.value = 880; o.connect(g); g.connect(T.ctx.destination);
+        g.gain.setValueAtTime(0.2, at); g.gain.setValueAtTime(0, at + 0.2);
+        o.start(at); o.stop(at + 0.25);
+      }
+    } catch (e) {}
+    try { if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]); } catch (e) {}
+  }
+  function drawT() {
+    var sec;
+    if (T.mode === "down") {
+      var left = T.total - elapsed();
+      if (left <= 0 && T.running) finish();
+      sec = Math.max(0, Math.ceil(Math.max(0, left) / 1000));
+    } else {
+      sec = Math.floor(elapsed() / 1000);
+    }
+    tdisp.textContent = fmt(sec);
+    tstart.textContent = T.done ? "Restart" : T.running ? "Pause" : (T.acc > 0 ? "Resume" : "Start");
+  }
+  function finish() {
+    T.running = false; T.acc = T.total; T.done = true;
+    clearInterval(T.iv);
+    tdisp.classList.add("done");
+    beep();
+  }
+  function resetT() {
+    T.running = false; T.acc = 0; T.done = false;
+    clearInterval(T.iv);
+    tdisp.classList.remove("done");
+    drawT();
+  }
+  function startT() {
+    if (T.done) resetT();
+    try {
+      if (!T.ctx) T.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (T.ctx.state === "suspended") T.ctx.resume();
+    } catch (e) {}
+    T.start = Date.now(); T.running = true;
+    T.iv = setInterval(drawT, 200);
+    drawT();
+  }
+  function pauseT() {
+    T.acc = elapsed(); T.running = false;
+    clearInterval(T.iv);
+    drawT();
+  }
+  function markPresets() {
+    var mins = T.total / 60000;
+    Array.prototype.forEach.call(presets.querySelectorAll("button"), function (b) {
+      b.setAttribute("aria-pressed", String(+b.dataset.min === mins));
+    });
+  }
+  function setMinutes(m) {
+    if (!(m >= 1)) return;
+    m = Math.min(999, Math.floor(m));
+    T.total = m * 60000; s.tmin = m; save();
+    resetT(); markPresets();
+  }
+  function setMode(mode) {
+    T.mode = mode; s.tmode = mode; save();
+    $("mdown").setAttribute("aria-pressed", String(mode === "down"));
+    $("mup").setAttribute("aria-pressed", String(mode === "up"));
+    presets.style.display = mode === "down" ? "" : "none";
+    resetT();
+  }
+
+  tstart.onclick = function () { if (T.running) pauseT(); else startT(); };
+  $("treset").onclick = resetT;
+  $("mdown").onclick = function () { setMode("down"); };
+  $("mup").onclick = function () { setMode("up"); };
+  Array.prototype.forEach.call(presets.querySelectorAll("button"), function (b) {
+    b.onclick = function () { tcustom.value = ""; setMinutes(+b.dataset.min); };
+  });
+  tcustom.onchange = function () { setMinutes(+tcustom.value); };
+  setMode(T.mode); markPresets();
 
   applyUI();
   tick();
