@@ -41,11 +41,11 @@ main { max-width: 1040px; margin: 0 auto; padding: 1rem 1.25rem 2rem; display: g
 /* ===== Form ===== */
 label { display: block; margin: .9rem 0 .3rem; font-weight: 600; font-size: .95rem; }
 .opt { font-weight: 400; color: var(--muted); }
-input {
+input, select {
   width: 100%; padding: .65rem .75rem; font: inherit; color: var(--ink);
   background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
 }
-input:focus-visible, button:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
 small { color: var(--muted); }
 .actions { display: flex; gap: .6rem; margin-top: 1.2rem; }
 button {
@@ -81,3 +81,14 @@ td { font-variant-numeric: tabular-nums; }
 /* ===== Footer ===== */
 .site-footer { max-width: 1040px; margin: 0 auto; padding: 1rem 1.25rem 2.5rem; color: var(--muted); font-size: .88rem; border-top: 1px solid var(--line); }
 .site-footer p { margin: .3rem 0; max-width: 75ch; }
+
+/* ===== Chart tabs ===== */
+.tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--line); margin-bottom: .75rem; }
+.tab {
+  background: transparent; color: var(--muted); border: 0; border-bottom: 3px solid transparent;
+  border-radius: 0; padding: .7rem 1rem; margin-bottom: -1px; font-size: 1rem;
+}
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--teal); }
+@media (max-width: 420px) { .tab { flex: 1; padding: .7rem .4rem; } }
+select { appearance: auto; }

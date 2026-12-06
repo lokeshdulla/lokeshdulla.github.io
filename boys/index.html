@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Boys' Weight-for-Age Z-Score Calculator (0–5 years)</title>
-  <meta name="description" content="Find where a boy's weight sits on the WHO weight-for-age standard, from birth to 5 years. Runs entirely in your browser.">
+  <title>Boys' Weight and Height Z-Score Calculator (0–5 years)</title>
+  <meta name="description" content="Check a boy's weight-for-age and height-for-age against the WHO Child Growth Standards, birth to 5 years. Runs entirely in your browser.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
   <!-- ===== Header ===== -->
   <header class="site-header">
-    <h1>Boys' weight-for-age</h1>
-    <p>WHO Child Growth Standards, birth to 5 years. Enter a date of birth to see the expected weight range; add a weight to get a Z-score.</p>
+    <h1>Boys' weight and height for age</h1>
+    <p>WHO Child Growth Standards, birth to 5 years. Enter a date of birth for the expected range; add a weight, a height, or both to get Z-scores.</p>
   </header>
 
   <main>
@@ -23,45 +23,64 @@
         <label for="dob">Date of birth</label>
         <input type="date" id="dob" required>
 
-        <label for="measured">Weighed on</label>
+        <label for="measured">Measured on</label>
         <input type="date" id="measured">
         <small>Defaults to today.</small>
 
         <label for="weight">Weight in kg <span class="opt">(optional)</span></label>
         <input type="number" id="weight" inputmode="decimal" step="0.01" min="0.5" max="40" placeholder="e.g. 9.4">
 
+        <label for="height">Height or length in cm <span class="opt">(optional)</span></label>
+        <input type="number" id="height" inputmode="decimal" step="0.1" min="35" max="140" placeholder="e.g. 74.5">
+
+        <label for="posture">How was it measured?</label>
+        <select id="posture">
+          <option value="auto">Standard for age (lying under 2 years, standing from 2)</option>
+          <option value="lying">Lying down</option>
+          <option value="standing">Standing</option>
+        </select>
+
         <div class="actions">
           <button type="submit">Calculate</button>
-          <button type="reset" class="ghost" id="reset">Clear</button>
+          <button type="reset" class="ghost">Clear</button>
         </div>
         <p id="error" class="error" role="alert" hidden></p>
       </form>
     </section>
 
-    <!-- ===== Results ===== -->
-    <section class="results" aria-live="polite" aria-labelledby="res-title">
+    <!-- ===== Results with chart tabs ===== -->
+    <section class="results" aria-labelledby="res-title">
       <h2 id="res-title" class="sr-only">Results</h2>
 
-      <div id="empty" class="empty">Enter a date of birth and press Calculate. The chart below shows the standard curves.</div>
-
-      <div id="output" hidden>
-        <p class="age" id="age-text"></p>
-        <p class="verdict" id="verdict"></p>
-        <p class="detail" id="detail"></p>
+      <div class="tabs" role="tablist" id="tablist" aria-label="Choose a growth chart">
+        <button class="tab" role="tab" id="tab-weight" data-metric="weight" aria-selected="true" aria-controls="panel">Weight-for-age</button>
+        <button class="tab" role="tab" id="tab-height" data-metric="height" aria-selected="false" aria-controls="panel" tabindex="-1">Height-for-age</button>
       </div>
 
-      <figure class="chart-wrap">
-        <canvas id="chart" role="img" aria-label="Weight-for-age chart for boys with Z-score curves from -3 to +3"></canvas>
-        <figcaption>Curves: −3, −2, median, +2, +3 SD. Shaded band is −2 to +2 SD.</figcaption>
-      </figure>
+      <div id="panel" role="tabpanel" aria-live="polite">
+        <div id="empty" class="empty">Enter a date of birth and press Calculate. The chart shows the WHO standard curves.</div>
 
-      <div id="table-wrap" hidden>
-        <h3>Expected weight at this age</h3>
-        <div class="table-scroll">
-          <table>
-            <thead><tr><th>−3 SD</th><th>−2 SD</th><th>Median</th><th>+2 SD</th><th>+3 SD</th></tr></thead>
-            <tbody><tr id="ref-row"></tr></tbody>
-          </table>
+        <div id="output" hidden>
+          <p class="age" id="age-text"></p>
+          <p class="verdict" id="verdict"></p>
+          <p class="detail" id="detail"></p>
+        </div>
+
+        <figure class="chart-wrap">
+          <canvas id="chart" role="img" aria-label="Growth chart for boys"></canvas>
+          <figcaption>Curves: −3, −2, median, +2, +3 SD. Shaded band is <span id="band-text">−2 to +2 SD</span>.
+            <span id="posture-note" hidden> At 2 years WHO switches from length (lying down) to height (standing), which reads about 0.7 cm less.</span>
+          </figcaption>
+        </figure>
+
+        <div id="table-wrap" hidden>
+          <h3 id="table-title">Expected values at this age</h3>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>−3 SD</th><th>−2 SD</th><th>Median</th><th>+2 SD</th><th>+3 SD</th></tr></thead>
+              <tbody><tr id="ref-row"></tr></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>
@@ -70,7 +89,7 @@
   <!-- ===== Footer ===== -->
   <footer class="site-footer">
     <p>Screening aid only, not a diagnosis. A single measurement says little about growth; trends over time matter more. Talk to a doctor or health worker about any concern.</p>
-    <p>Source: WHO Child Growth Standards, weight-for-age, boys. All calculations run in your browser; nothing is sent or stored.</p>
+    <p>Source: WHO Child Growth Standards (weight-for-age and length/height-for-age, boys). All calculations run in your browser; nothing is sent or stored.</p>
   </footer>
 
   <script src="script.js"></script>
