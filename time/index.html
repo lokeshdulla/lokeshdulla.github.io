@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1722">
+<title>Desk Clock</title>
+<style>
+  :root {
+    --bg: #0f1722;
+    --fg: #e8edf4;
+    --dim: #7d8a9c;
+    --accent: #ffb454;
+    --line: #243246;
+  }
+  :root[data-theme="paper"] {
+    --bg: #f3f4f6;
+    --fg: #1b2430;
+    --dim: #667084;
+    --accent: #0b6bcb;
+    --line: #d5d9e0;
+  }
+  :root[data-theme="amber"] {
+    --bg: #120c04;
+    --fg: #ffb000;
+    --dim: #8f6410;
+    --accent: #ffd27a;
+    --line: #3a2a0c;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    transition: background .3s, color .3s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  main { text-align: center; padding: 0 4vw; width: 100%; }
+
+  .time {
+    font-size: min(17vw, 30vh);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    margin: 0;
+  }
+  .time.no-sec { font-size: min(27vw, 36vh); }
+  .sep { color: var(--accent); }
+  .sep.off { opacity: .25; }
+  .ampm { font-size: .22em; letter-spacing: 0; margin-left: .3em; color: var(--dim); font-weight: 500; }
+
+  .date {
+    margin: 3vh 0 0;
+    font-size: clamp(1rem, 4.2vw, 2rem);
+    color: var(--fg);
+  }
+  .note { margin: 2vh 0 0; padding: 0 6vw; font-size: .85rem; color: var(--dim); }
+
+  nav {
+    position: fixed;
+    left: 0; right: 0;
+    bottom: env(safe-area-inset-bottom, 0px);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    padding: 12px;
+    transition: opacity .4s;
+  }
+  nav.hide { opacity: 0; pointer-events: none; }
+  button {
+    font: inherit;
+    font-size: .85rem;
+    color: var(--dim);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 9px 14px;
+    min-height: 40px;
+    cursor: pointer;
+  }
+  button:hover { color: var(--fg); }
+  button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1 class="time" id="time" aria-live="off">00:00:00</h1>
+  <p class="date" id="date"></p>
+  <p class="note" id="note" hidden>This browser cannot stop the screen from locking. Set auto-lock to Never in your phone settings.</p>
+</main>
+
+<nav id="nav" aria-label="Clock settings">
+  <button id="b24" type="button" aria-pressed="true">24h</button>
+  <button id="bsec" type="button" aria-pressed="true">Seconds</button>
+  <button id="btheme" type="button">Theme: night</button>
+  <button id="bfs" type="button">Fullscreen</button>
+</nav>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var themes = ["night", "paper", "amber"];
+  var defaults = { h24: true, sec: true, theme: "night" };
+  var s = Object.assign({}, defaults);
+
+  try {
+    var saved = JSON.parse(localStorage.getItem("deskclock") || "{}");
+    Object.assign(s, saved);
+  } catch (e) {}
+  function save() { try { localStorage.setItem("deskclock", JSON.stringify(s)); } catch (e) {} }
+
+  var pad = function (n, l) { return String(n).padStart(l || 2, "0"); };
+  var days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+  var timeEl = $("time"), dateEl = $("date");
+
+  function render() {
+    var d = new Date();
+    var h = d.getHours(), ampm = "";
+    if (!s.h24) { ampm = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; }
+    var hh = s.h24 ? pad(h) : String(h);
+    var html = hh + '<span class="sep' + (d.getSeconds() % 2 && !s.sec ? " off" : "") + '">:</span>' + pad(d.getMinutes());
+    if (s.sec) html += '<span class="sep">:</span>' + pad(d.getSeconds());
+    if (ampm) html += '<span class="ampm">' + ampm + "</span>";
+    timeEl.innerHTML = html;
+    timeEl.classList.toggle("no-sec", !s.sec);
+
+    dateEl.textContent = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "  " + days[d.getDay()];
+
+
+    document.title = hh + ":" + pad(d.getMinutes()) + (s.sec ? ":" + pad(d.getSeconds()) : "") + (ampm ? " " + ampm : "");
+  }
+
+  function tick() {
+    render();
+    setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
+  }
+
+  function applyUI() {
+    document.documentElement.setAttribute("data-theme", s.theme);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
+    $("b24").textContent = s.h24 ? "24h" : "12h";
+    $("b24").setAttribute("aria-pressed", String(s.h24));
+    $("bsec").setAttribute("aria-pressed", String(s.sec));
+    $("btheme").textContent = "Theme: " + s.theme;
+    render();
+  }
+
+  $("b24").onclick = function () { s.h24 = !s.h24; save(); applyUI(); };
+  $("bsec").onclick = function () { s.sec = !s.sec; save(); applyUI(); };
+  $("btheme").onclick = function () {
+    s.theme = themes[(themes.indexOf(s.theme) + 1) % themes.length];
+    save(); applyUI();
+  };
+
+  // Keep the screen on while this page is open
+  var lock = null;
+  async function acquire() {
+    if (lock || document.visibilityState !== "visible") return;
+    try {
+      lock = await navigator.wakeLock.request("screen");
+      lock.addEventListener("release", function () { lock = null; });
+    } catch (e) { lock = null; }
+  }
+  if ("wakeLock" in navigator) {
+    acquire();
+    // Some browsers only grant the lock after a tap, so retry on interaction
+    ["pointerdown", "touchend", "click", "keydown"].forEach(function (e) {
+      document.addEventListener(e, acquire, { passive: true });
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") { render(); acquire(); }
+    });
+  } else {
+    $("note").hidden = false;
+  }
+
+  // Fullscreen
+  var fsBtn = $("bfs");
+  if (!document.documentElement.requestFullscreen) fsBtn.style.display = "none";
+  fsBtn.onclick = function () {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(function () {});
+  };
+  document.addEventListener("fullscreenchange", function () {
+    fsBtn.textContent = document.fullscreenElement ? "Exit fullscreen" : "Fullscreen";
+  });
+
+  // Hide controls after a few idle seconds; tap anywhere to bring them back
+  var nav = $("nav"), idle;
+  function wake() {
+    nav.classList.remove("hide");
+    clearTimeout(idle);
+    idle = setTimeout(function () { nav.classList.add("hide"); }, 6000);
+  }
+  ["pointerdown", "pointermove", "keydown"].forEach(function (e) { document.addEventListener(e, wake, { passive: true }); });
+  wake();
+
+  applyUI();
+  tick();
+})();
+</script>
+</body>
+</html>
