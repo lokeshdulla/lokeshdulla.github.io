@@ -195,6 +195,7 @@ function render() {
     const on = t.dataset.metric === state.active;
     t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1;
   });
+  $("chart-title").textContent = `${M.tab} chart (boys, 0–5 years)`;
   $("chart").setAttribute("aria-label", `${M.tab} chart for boys, Z-score curves from -3 to +3`);
   $("band-text").textContent = M.bandText;
   $("posture-note").hidden = state.active !== "height";

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Boys' Weight and Height Z-Score Calculator (0–5 years)</title>
   <meta name="description" content="Check a boy's weight-for-age and height-for-age against the WHO Child Growth Standards, birth to 5 years. Runs entirely in your browser.">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 
@@ -66,6 +66,7 @@
           <p class="detail" id="detail"></p>
         </div>
 
+        <h3 id="chart-title" class="chart-title">Weight-for-age chart</h3>
         <figure class="chart-wrap">
           <canvas id="chart" role="img" aria-label="Growth chart for boys"></canvas>
           <figcaption>Curves: −3, −2, median, +2, +3 SD. Shaded band is <span id="band-text">−2 to +2 SD</span>.
@@ -92,6 +93,6 @@
     <p>Source: WHO Child Growth Standards (weight-for-age and length/height-for-age, boys). All calculations run in your browser; nothing is sent or stored.</p>
   </footer>
 
-  <script src="script.js"></script>
+  <script src="script.js?v=3"></script>
 </body>
 </html>
